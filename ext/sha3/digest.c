@@ -625,6 +625,13 @@ static VALUE rb_sha3_digest_squeeze(VALUE self, VALUE length) {
         rb_raise(_sha3_digest_error_class, "failed to squeeze output");
     }
 
+    // `copy` owns `context_copy->state`. After `get_sha3_digest_context` above, `copy` is not
+    // referenced again, so the compiler is free to drop it from the stack and registers. If that
+    // happens, the GC point inside `rb_str_new` (or in any later allocation) can reclaim `copy`
+    // and free its state out from under us, leading to a use-after-free in Keccak_HashFinal /
+    // Keccak_HashSqueeze. Keep `copy` reachable until we are done with `context_copy`.
+    RB_GC_GUARD(copy);
+
     return str;
 }
 
